@@ -15,7 +15,7 @@ wget https://sra-download.ncbi.nlm.nih.gov/traces/sra43/SRR/031/SRR31210304/SRR3
 After downloading the `.sra` file, convert it to FASTQ format using **SRA Toolkit**:
 
 ```bash
-source /data/conda_envs/sratoolkit-env/bin/activate
+conda activate sratoolkit-env
 fasterq-dump SRR31210304.sra --threads 8
 gzip SRR31210304.fastq
 ```
@@ -33,9 +33,12 @@ nextflow run main.nf \
   -profile docker \
   --reads SRR31210304.fastq.gz \
   --outdir results \
-  --threads 100 \
-  --gtdbtk_db /usr/GTDB-Tk/release220 \
-  --bakta_db /data/for_others/bakta_db/db-light \
-  --bakta_vfdb /data/for_others/bakta_vfdb/VFDB_setB_pro_bakta.fas
+  --threads 8 \
+  --kraken2_db /path/to/kraken2_db \
+  --bakta_db /path/to/bakta_db/db-light \
+  --bakta_vfdb /path/to/VFDB_setB_pro_bakta.fas
 ```
+
+For GTDB-Tk instead of Kraken2, use `--tax_method gtdbtk --gtdbtk_db /path/to/gtdbtk/release220`.
+Increase `--tax_memory` (default `32 GB`) if the taxonomy database is larger.
 

@@ -5,7 +5,17 @@
 # Tools: NanoFilt → Flye → Medaka → Quast → Prokka → GTDB-Tk → Abricate → Bakta
 #
 # Usage:
-#   bash pipeline.sh <input_reads.fastq.gz> <output_root_dir>
+#   GTDBTK_DB=... BAKTA_DB=... BAKTA_VFDB=... \
+#     bash conda_pipeline.sh <input_reads.fastq.gz> <output_root_dir>
+#
+# Environment variables:
+#   GTDBTK_DB   GTDB-Tk reference data directory (required)
+#   BAKTA_DB    Bakta database directory (required)
+#   BAKTA_VFDB  Protein FASTA passed to bakta --proteins (required)
+#   ENVS_DIR    Folder holding nanofilt-env, medaka-env, quast-env, prokka-env,
+#               abricate-env and bakta-env (optional; without it, all tools
+#               must be on PATH)
+#   FLYE        Flye executable (default: flye)
 # ==========================================================
 
 # -------------------------
@@ -15,9 +25,21 @@ INPUT_READS="$1"
 OUTPUT_ROOT="$2"
 
 if [ -z "$INPUT_READS" ] || [ -z "$OUTPUT_ROOT" ]; then
-  echo "Usage: bash pipeline.sh <reads.fastq.gz> <output_root_dir>"
+  echo "Usage: bash conda_pipeline.sh <reads.fastq.gz> <output_root_dir>"
   exit 1
 fi
+
+: "${GTDBTK_DB:?Set GTDBTK_DB to the GTDB-Tk reference data directory}"
+: "${BAKTA_DB:?Set BAKTA_DB to the Bakta database directory}"
+: "${BAKTA_VFDB:?Set BAKTA_VFDB to the protein FASTA for Bakta}"
+FLYE="${FLYE:-flye}"
+
+# Activate one of the environments in ENVS_DIR, if it is set
+activate_env() {
+  if [ -n "$ENVS_DIR" ]; then
+    source "$ENVS_DIR/$1/bin/activate"
+  fi
+}
 
 echo "Input reads: $INPUT_READS"
 echo "Output root: $OUTPUT_ROOT"
@@ -26,7 +48,7 @@ mkdir -p "$OUTPUT_ROOT"
 # -------------------------
 # 1. NanoFilt - Filter long reads
 # -------------------------
-source /data/conda_envs/nanofilt-env/bin/activate
+activate_env nanofilt-env
 mkdir -p "$OUTPUT_ROOT/nanofilt"
 
 zcat "$INPUT_READS" | NanoFilt -q 10 -l 1000 > "$OUTPUT_ROOT/nanofilt/filtered.fastq"
@@ -38,7 +60,7 @@ echo "NanoFilt completed"
 # -------------------------
 mkdir -p "$OUTPUT_ROOT/flye"
 
-/usr/Flye/bin/flye \
+"$FLYE" \
   --nano-raw "$OUTPUT_ROOT/nanofilt/filtered.fastq" \
   --out-dir "$OUTPUT_ROOT/flye" \
   --threads 100
@@ -52,7 +74,7 @@ echo "Flye assembly completed"
 # -------------------------
 mkdir -p "$OUTPUT_ROOT/medaka"
 
-source /data/conda_envs/medaka-env/bin/activate
+activate_env medaka-env
 medaka_consensus \
   -i "$OUTPUT_ROOT/nanofilt/filtered.fastq" \
   -d "$ASSEMBLY" \
@@ -68,7 +90,7 @@ echo "Medaka polishing completed"
 # -------------------------
 mkdir -p "$OUTPUT_ROOT/quast"
 
-source /data/conda_envs/quast-env/bin/activate
+activate_env quast-env
 quast "$POLISHED" -o "$OUTPUT_ROOT/quast"
 
 echo "QUAST completed"
@@ -78,7 +100,7 @@ echo "QUAST completed"
 # -------------------------
 mkdir -p "$OUTPUT_ROOT/prokka"
 
-source /data/conda_envs/prokka-env/bin/activate
+activate_env prokka-env
 prokka \
   --outdir "$OUTPUT_ROOT/prokka" \
   --prefix genome \
@@ -94,7 +116,7 @@ echo "Prokka annotation completed"
 # -------------------------
 mkdir -p "$OUTPUT_ROOT/gtdbtk"
 
-export GTDBTK_DATA_PATH=/usr/GTDB-Tk/release220/
+export GTDBTK_DATA_PATH="$GTDBTK_DB"
 
 gtdbtk classify_wf \
   --genome_dir "$OUTPUT_ROOT/medaka" \
@@ -110,11 +132,10 @@ echo "GTDB-Tk classification completed"
 # -------------------------
 mkdir -p "$OUTPUT_ROOT/abricate"
 
-source /data/conda_envs/abricate-env/bin/activate
+activate_env abricate-env
+# Optional filters: --mincov 50 --minid 55
 abricate \
   --db custom_card \
-  #-- mincov 50 \
-  #-- minid 55 \
   "$POLISHED" \
   > "$OUTPUT_ROOT/abricate/abricate_card.tsv"
 
@@ -125,10 +146,10 @@ echo "Abricate completed"
 # -------------------------
 mkdir -p "$OUTPUT_ROOT/bakta"
 
-source /data/conda_envs/bakta-env/bin/activate
+activate_env bakta-env
 bakta \
-  --db /data/for_others/bakta_db/db-light/ \
-  --proteins /data/for_others/bakta_vfdb/VFDB_setB_pro_bakta.fas \
+  --db "$BAKTA_DB" \
+  --proteins "$BAKTA_VFDB" \
   --output "$OUTPUT_ROOT/bakta" \
   --threads 8 \
   --skip-trna \
