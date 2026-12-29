@@ -90,6 +90,8 @@ abricate --setupdb
   - `--outdir`  
   - `--threads`  
   - `--tax_method kraken2|gtdbtk` (kraken2 default)
+  - `--kraken2_db` or `--gtdbtk_db`, matching `--tax_method`
+  - `--bakta_db` and `--bakta_vfdb` (protein FASTA for `bakta --proteins`)
 
 ### Output Structure (Kraken2 mode)
 
@@ -119,7 +121,7 @@ results/gtdbtk/
 ### Docker
 
 ```bash
-nextflow run main.nf   --reads sample.fastq.gz   --outdir results   --tax_method kraken2   -profile docker   --kraken2_db /path/to/kraken2_db   --bakta_db /path/to/bakta_db   --gtdbtk_db /path/to/gtdbtk_db
+nextflow run main.nf   --reads sample.fastq.gz   --outdir results   --tax_method kraken2   -profile docker   --kraken2_db /path/to/kraken2_db   --bakta_db /path/to/bakta_db   --bakta_vfdb /path/to/proteins.fas
 ```
 
 ---
