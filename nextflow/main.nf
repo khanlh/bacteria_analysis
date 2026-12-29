@@ -10,14 +10,17 @@ params.reads      = params.reads ?: null
 params.outdir     = params.outdir ?: "results"
 params.threads    = params.threads ?: 100
 
-params.gtdbtk_db  = params.gtdbtk_db ?: "/usr/GTDB-Tk/release220"
-params.bakta_db   = params.bakta_db  ?: "/data/for_others/bakta_db/db-light"
-params.bakta_vfdb = params.bakta_vfdb ?: "/data/for_others/bakta_vfdb/VFDB_setB_pro_bakta.fas"
+params.gtdbtk_db  = params.gtdbtk_db ?: null
+params.bakta_db   = params.bakta_db  ?: null
+params.bakta_vfdb = params.bakta_vfdb ?: null
 
 workflow {
 
     if ( !params.reads ) {
         error "Missing --reads"
+    }
+    ['gtdbtk_db', 'bakta_db', 'bakta_vfdb'].each { name ->
+        if ( !params[name] ) error "Missing --${name}"
     }
 
     reads_ch = Channel.fromPath(params.reads)
